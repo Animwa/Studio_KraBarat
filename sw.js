@@ -1,8 +1,26 @@
-const CACHE_NAME = "os-studio-pwa-v1";
-const STATIC_ASSETS = ["./", "./index.html", "./styles.css", "./script.js", "./manifest.json", "./logoos.jpeg"];
+const CACHE_NAME = "os-studio-pwa-v2";
+const STATIC_ASSETS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./script.js",
+  "./manifest.json",
+  "./icon/logoos-192.png",
+  "./icon/logoos-512.png"
+];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS)));
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(async cache => {
+      for (const asset of STATIC_ASSETS) {
+        try {
+          await cache.add(asset);
+        } catch (_) {
+          // Abaikan aset yang belum tersedia agar SW tetap bisa terpasang
+        }
+      }
+    })
+  );
 });
 
 self.addEventListener("activate", event => {
