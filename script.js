@@ -1,7 +1,13 @@
 // ==========================================
-// KONFIGURASI BACKEND (localStorage "os_gas_url" / window.OS_GAS_URL)
+// KONFIGURASI BACKEND
+// Tempel URL Web App Apps Script (.../exec) di DEFAULT_GAS_URL
+// agar bisa langsung di-upload ke GitHub. Aman selama Code.gs
+// memakai salted SHA-256 + rate limit + session token (bukan password di JS).
 // ==========================================
+const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwVzxWCcI_8AQpne71WhEr4ioY5RT6o3AdPvd-Sx2ChFBd47hne_yc2KiOhhLA2nVCq/exec";
 const GAS_URL_STORAGE_KEY = "os_gas_url";
+const ADMIN_AUTH_SESSION_KEY = "os_admin_auth";
+const ADMIN_TOKEN_SESSION_KEY = "os_admin_token";
 
 function readStoredGasUrl() {
   try {
@@ -11,7 +17,7 @@ function readStoredGasUrl() {
   }
 }
 
-let currentGasUrl = (window.OS_GAS_URL || readStoredGasUrl() || "").trim();
+let currentGasUrl = (readStoredGasUrl() || window.OS_GAS_URL || DEFAULT_GAS_URL || "").trim();
 if (currentGasUrl) {
   window.OS_GAS_URL = currentGasUrl;
 }
@@ -23,8 +29,8 @@ let appData = {
   presensi: []
 };
 
-let isAdmin = sessionStorage.getItem("os_admin_auth") === "true";
-let adminSessionSecret = sessionStorage.getItem("os_admin_secret") || "";
+let adminSessionToken = sessionStorage.getItem(ADMIN_TOKEN_SESSION_KEY) || "";
+let isAdmin = sessionStorage.getItem(ADMIN_AUTH_SESSION_KEY) === "true" && Boolean(adminSessionToken);
 let activeActivityIdForPresensi = null;
 let deferredPwaPrompt = null;
 let toastTimer = null;
@@ -105,8 +111,6 @@ function validateGasUrl(rawUrl) {
 
 function syncGasUrlRuntime(url) {
   const clean = String(url || "").trim();
-  currentGasUrl = clean;
-  window.OS_GAS_URL = clean;
   try {
     if (clean) {
       localStorage.setItem(GAS_URL_STORAGE_KEY, clean);
@@ -116,6 +120,10 @@ function syncGasUrlRuntime(url) {
   } catch (_) {
     // Abaikan jika storage diblokir browser
   }
+  const effectiveUrl = (clean || DEFAULT_GAS_URL || "").trim();
+  currentGasUrl = effectiveUrl;
+  window.OS_GAS_URL = effectiveUrl;
+  return effectiveUrl;
 }
 
 function showToast(message, type = "info") {
@@ -258,13 +266,13 @@ async function loadAppData(overrideUrl) {
 }
 
 async function callGasBackend(payload, overrideUrl) {
-  const targetUrl = (overrideUrl !== undefined ? overrideUrl : (currentGasUrl || window.OS_GAS_URL || "")).trim();
+  const targetUrl = (overrideUrl !== undefined ? overrideUrl : (currentGasUrl || window.OS_GAS_URL || DEFAULT_GAS_URL || "")).trim();
   if (!targetUrl) {
     throw new Error("URL backend belum dikonfigurasi.");
   }
   const body = Object.assign({}, payload);
-  if (payload.action !== "verifyAdmin" && adminSessionSecret) {
-    body.adminPassword = adminSessionSecret;
+  if (payload.action !== "verifyAdmin" && adminSessionToken) {
+    body.token = adminSessionToken;
   }
   const response = await fetch(targetUrl, {
     method: "POST",
@@ -275,11 +283,27 @@ async function callGasBackend(payload, overrideUrl) {
     throw new Error(`Respons server gagal (HTTP ${response.status}).`);
   }
   const rawText = await response.text();
+  let json;
   try {
-    return JSON.parse(rawText);
+    json = JSON.parse(rawText);
   } catch (_) {
     throw new Error("Respons backend bukan JSON valid. Pastikan URL berakhiran /exec dan akses Web App diatur publik.");
   }
+  if (json && json.code === "UNAUTHORIZED") {
+    handleSessionExpired(json.message);
+  }
+  return json;
+}
+
+function handleSessionExpired(message) {
+  isAdmin = false;
+  adminSessionToken = "";
+  sessionStorage.removeItem(ADMIN_AUTH_SESSION_KEY);
+  sessionStorage.removeItem(ADMIN_TOKEN_SESSION_KEY);
+  updateAuthUI();
+  switchTab("beranda");
+  showToast(message || "Sesi admin kedaluwarsa. Silakan login ulang.", "error");
+  openAdminModal();
 }
 
 // ==========================================
@@ -355,15 +379,17 @@ async function saveGasUrlOnly() {
     return;
   }
 
-  syncGasUrlRuntime(validation.url);
-  if (urlInput) urlInput.value = validation.url;
+  const effectiveUrl = syncGasUrlRuntime(validation.url);
+  if (urlInput) urlInput.value = effectiveUrl;
 
   setAdminButtonsBusy(true);
   try {
-    await loadAppData(validation.url);
-    const msg = validation.isEmpty
+    await loadAppData(effectiveUrl);
+    const msg = !effectiveUrl
       ? "URL dikosongkan. Kembali ke mode wilayah lokal."
-      : "URL Apps Script disimpan & data dimuat ulang.";
+      : validation.isEmpty
+        ? "Override dihapus. Kembali ke URL bawaan GitHub (DEFAULT_GAS_URL)."
+        : "URL Apps Script disimpan & data dimuat ulang.";
     setAdminModalNotice(msg, "success");
     showToast(msg, "success");
   } finally {
@@ -373,13 +399,16 @@ async function saveGasUrlOnly() {
 
 async function resetGasUrl() {
   const urlInput = document.getElementById("adminGasUrlInput");
-  if (urlInput) urlInput.value = "";
-  syncGasUrlRuntime("");
+  const effectiveUrl = syncGasUrlRuntime("");
+  if (urlInput) urlInput.value = effectiveUrl;
   setAdminButtonsBusy(true);
   try {
-    await loadAppData("");
-    setAdminModalNotice("URL tersimpan dihapus. Aplikasi kembali ke mode wilayah lokal.", "info");
-    showToast("Kembali ke mode wilayah lokal.", "info");
+    await loadAppData(effectiveUrl);
+    const msg = effectiveUrl
+      ? "Override dihapus. Kembali ke URL bawaan GitHub (DEFAULT_GAS_URL)."
+      : "URL tersimpan dihapus. Aplikasi kembali ke mode wilayah lokal.";
+    setAdminModalNotice(msg, "info");
+    showToast(msg, "info");
   } finally {
     setAdminButtonsBusy(false);
   }
@@ -418,19 +447,20 @@ async function verifyAdminLogin() {
   try {
     // Verifikasi memakai URL baru SEBELUM menyimpan ke localStorage / sessionStorage
     const res = await callGasBackend({ action: "verifyAdmin", password: pass }, targetUrl);
-    if (res && res.valid === true) {
+    const isOk = Boolean(res && (res.valid === true || res.isValid === true) && res.token);
+    if (isOk) {
       syncGasUrlRuntime(targetUrl);
       isAdmin = true;
-      adminSessionSecret = pass;
-      sessionStorage.setItem("os_admin_auth", "true");
-      sessionStorage.setItem("os_admin_secret", pass);
+      adminSessionToken = String(res.token);
+      sessionStorage.setItem(ADMIN_AUTH_SESSION_KEY, "true");
+      sessionStorage.setItem(ADMIN_TOKEN_SESSION_KEY, adminSessionToken);
 
       closeAdminModal();
       updateAuthUI();
       await loadAppData(targetUrl);
-      showToast("Berhasil masuk sebagai Admin & data dimuat ulang.", "success");
+      showToast("Berhasil masuk sebagai Admin (sesi token aktif).", "success");
     } else {
-      setAdminModalNotice("Sandi admin salah atau ADMIN_TOKEN_SHA256 belum dikonfigurasi di server.", "error");
+      setAdminModalNotice((res && res.message) || "Sandi admin salah atau belum dikonfigurasi di server.", "error");
     }
   } catch (e) {
     setAdminModalNotice("Gagal memverifikasi admin: " + (e.message || "koneksi gagal."), "error");
@@ -440,13 +470,22 @@ async function verifyAdminLogin() {
 }
 
 function logoutAdmin() {
+  const tokenToRevoke = adminSessionToken;
+  const targetUrl = currentGasUrl;
   isAdmin = false;
-  adminSessionSecret = "";
-  sessionStorage.removeItem("os_admin_auth");
-  sessionStorage.removeItem("os_admin_secret");
+  adminSessionToken = "";
+  sessionStorage.removeItem(ADMIN_AUTH_SESSION_KEY);
+  sessionStorage.removeItem(ADMIN_TOKEN_SESSION_KEY);
   updateAuthUI();
   switchTab("beranda");
   showToast("Keluar dari Mode Admin.", "info");
+  if (tokenToRevoke && targetUrl) {
+    fetch(targetUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "logoutAdmin", token: tokenToRevoke })
+    }).catch(() => {});
+  }
 }
 
 function updateAuthUI() {
