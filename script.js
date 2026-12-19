@@ -345,24 +345,16 @@ function openAdminModal() {
   if (!modal) return;
   modal.classList.remove("hidden");
 
-  const urlInput = document.getElementById("adminGasUrlInput");
   const passInput = document.getElementById("adminPasswordInput");
-  if (urlInput) urlInput.value = currentGasUrl || "";
   if (passInput) passInput.value = "";
 
   if (isAdmin) {
-    setAdminModalNotice("Anda sudah masuk sebagai Admin. Anda tetap dapat memperbarui atau mereset URL GAS.", "success");
-  } else if (currentGasUrl) {
-    setAdminModalNotice("URL tersimpan terdeteksi. Masukkan sandi admin untuk masuk, atau ubah/reset URL di atas.", "info");
+    setAdminModalNotice("Anda sudah masuk sebagai Admin.", "success");
   } else {
     setAdminModalNotice("", "info");
   }
 
-  if (urlInput && !urlInput.value) {
-    urlInput.focus();
-  } else if (passInput) {
-    passInput.focus();
-  }
+  passInput?.focus();
 }
 
 function closeAdminModal() {
@@ -370,68 +362,13 @@ function closeAdminModal() {
   setAdminModalNotice("", "info");
 }
 
-async function saveGasUrlOnly() {
-  const urlInput = document.getElementById("adminGasUrlInput");
-  const validation = validateGasUrl(urlInput?.value || "");
-  if (!validation.valid) {
-    setAdminModalNotice(validation.message, "error");
-    urlInput?.focus();
-    return;
-  }
-
-  const effectiveUrl = syncGasUrlRuntime(validation.url);
-  if (urlInput) urlInput.value = effectiveUrl;
-
-  setAdminButtonsBusy(true);
-  try {
-    await loadAppData(effectiveUrl);
-    const msg = !effectiveUrl
-      ? "URL dikosongkan. Kembali ke mode wilayah lokal."
-      : validation.isEmpty
-        ? "Override dihapus. Kembali ke URL bawaan GitHub (DEFAULT_GAS_URL)."
-        : "URL Apps Script disimpan & data dimuat ulang.";
-    setAdminModalNotice(msg, "success");
-    showToast(msg, "success");
-  } finally {
-    setAdminButtonsBusy(false);
-  }
-}
-
-async function resetGasUrl() {
-  const urlInput = document.getElementById("adminGasUrlInput");
-  const effectiveUrl = syncGasUrlRuntime("");
-  if (urlInput) urlInput.value = effectiveUrl;
-  setAdminButtonsBusy(true);
-  try {
-    await loadAppData(effectiveUrl);
-    const msg = effectiveUrl
-      ? "Override dihapus. Kembali ke URL bawaan GitHub (DEFAULT_GAS_URL)."
-      : "URL tersimpan dihapus. Aplikasi kembali ke mode wilayah lokal.";
-    setAdminModalNotice(msg, "info");
-    showToast(msg, "info");
-  } finally {
-    setAdminButtonsBusy(false);
-  }
-}
-
 async function verifyAdminLogin() {
-  const urlInput = document.getElementById("adminGasUrlInput");
   const passInput = document.getElementById("adminPasswordInput");
-  const rawUrl = (urlInput?.value || "").trim();
   const pass = (passInput?.value || "").trim();
+  const targetUrl = (currentGasUrl || window.OS_GAS_URL || DEFAULT_GAS_URL || "").trim();
 
-  // Validasi format URL sebelum verifikasi (pakai URL baru jika diisi, atau fallback ke tersimpan)
-  const validation = validateGasUrl(rawUrl || currentGasUrl);
-  if (!validation.valid) {
-    setAdminModalNotice(validation.message, "error");
-    urlInput?.focus();
-    return;
-  }
-
-  const targetUrl = validation.url;
   if (!targetUrl) {
-    setAdminModalNotice("Isi URL Google Apps Script Web App (.../exec) terlebih dahulu.", "error");
-    urlInput?.focus();
+    setAdminModalNotice("URL backend belum diatur pada konfigurasi aplikasi (DEFAULT_GAS_URL).", "error");
     return;
   }
 
@@ -442,14 +379,12 @@ async function verifyAdminLogin() {
   }
 
   setAdminButtonsBusy(true);
-  setAdminModalNotice("Memverifikasi sandi admin ke backend...", "info");
+  setAdminModalNotice("Memverifikasi sandi admin...", "info");
 
   try {
-    // Verifikasi memakai URL baru SEBELUM menyimpan ke localStorage / sessionStorage
     const res = await callGasBackend({ action: "verifyAdmin", password: pass }, targetUrl);
     const isOk = Boolean(res && (res.valid === true || res.isValid === true) && res.token);
     if (isOk) {
-      syncGasUrlRuntime(targetUrl);
       isAdmin = true;
       adminSessionToken = String(res.token);
       sessionStorage.setItem(ADMIN_AUTH_SESSION_KEY, "true");
