@@ -5,19 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>OS Studio Karanganyar Barat</title>
   <meta name="theme-color" content="#047857">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="OS Studio">
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="logoos.jpeg">
-<link rel="icon" type="image/png" sizes="192x192" href="icon/logoos-192.png">
-<link rel="apple-touch-icon" sizes="192x192" href="icon/logoos-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon/logoos-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon/logoos-512.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon/logoos-192.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar__inner">
-      <div class="brand" id="logoContainer" title="Ketuk 5 kali untuk akses admin">
-        <img src="logoos.jpeg" alt="Logo OS" class="brand__logo">
+      <div class="brand" id="logoContainer" title="Ketuk 5 kali atau Ctrl+M untuk akses admin">
+        <img src="icon/logoos-192.png" alt="Logo OS Studio" class="brand__logo" width="40" height="40">
         <div>
           <h1 class="brand__title">OS Studio</h1>
           <p class="brand__subtitle">Karanganyar Barat</p>
@@ -59,10 +62,10 @@
   <main class="container main-content">
     <div id="loadingIndicator" class="alert alert--amber">
       <div class="alert__msg">
-        <i class="fa-solid fa-circle-notch fa-spin"></i>
+        <i class="fa-solid fa-circle-notch fa-spin" id="loadingIcon"></i>
         <span id="loadingText">Menghubungkan ke Backend Google Apps Script...</span>
       </div>
-      <button onclick="loadAppData()" class="btn btn--amber btn--sm" type="button">Muat Ulang</button>
+      <button onclick="loadAppData()" class="btn btn--amber" type="button">Muat Ulang</button>
     </div>
 
     <!-- TAB 1: BERANDA -->
@@ -210,23 +213,58 @@
     </div>
   </footer>
 
-  <!-- Modal Login Admin -->
+  <!-- Modal Login Admin & Koneksi Backend GAS -->
   <div id="adminLoginModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
-    <div class="modal__card modal__card--sm">
+    <div class="modal__card">
       <div class="modal__header">
-        <h3 id="adminModalTitle"><i class="fa-solid fa-lock text-emerald"></i> Akses Admin Rahasia</h3>
+        <div>
+          <h3 id="adminModalTitle"><i class="fa-solid fa-lock text-emerald"></i> Akses Admin</h3>
+          <p class="modal__desc">Atur URL Web App Google Apps Script dan masuk sebagai admin.</p>
+        </div>
         <button onclick="closeAdminModal()" class="icon-btn" type="button" aria-label="Tutup">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-      <p class="modal__desc">Masukkan sandi admin untuk masuk ke mode pengelolaan dan tab Evaluasi.</p>
-      <div class="field">
-        <input type="password" id="adminPasswordInput" placeholder="Sandi admin...">
-      </div>
-      <div class="modal__footer">
-        <button onclick="closeAdminModal()" class="btn btn--ghost" type="button">Batal</button>
-        <button onclick="verifyAdminLogin()" class="btn btn--primary" type="button">Masuk</button>
-      </div>
+
+      <div id="adminModalNotice" class="modal__notice hidden" role="status" aria-live="polite"></div>
+
+      <form id="adminLoginForm" class="form-stack" novalidate>
+        <div class="field">
+          <label for="adminGasUrlInput">URL Google Apps Script Web App</label>
+          <input
+            type="url"
+            id="adminGasUrlInput"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            autocomplete="off"
+            spellcheck="false"
+            inputmode="url"
+          >
+          <small class="field__hint">Harus diawali http:// atau https:// (untuk Apps Script wajib berakhiran /exec). Kosongkan atau klik Reset URL untuk mode wilayah lokal.</small>
+        </div>
+
+        <div class="field">
+          <label for="adminPasswordInput">Sandi / Kode Admin</label>
+          <input
+            type="password"
+            id="adminPasswordInput"
+            placeholder="Masukkan sandi admin..."
+            autocomplete="current-password"
+          >
+        </div>
+
+        <div class="modal__footer modal__footer--split">
+          <button id="btnResetGasUrl" onclick="resetGasUrl()" class="btn btn--outline-danger" type="button">
+            <i class="fa-solid fa-rotate-left"></i> Reset URL
+          </button>
+          <div class="modal__footer-group">
+            <button onclick="saveGasUrlOnly()" id="btnSaveGasUrl" class="btn btn--outline" type="button">
+              Simpan URL
+            </button>
+            <button onclick="closeAdminModal()" class="btn btn--ghost" type="button">Batal</button>
+            <button id="btnVerifyAdmin" class="btn btn--primary" type="submit">Masuk</button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -298,15 +336,15 @@
           <div class="grid grid--three">
             <div class="field">
               <label for="inputHadirPutra">Hadir Putra</label>
-              <input type="number" id="inputHadirPutra" min="0">
+              <input type="number" id="inputHadirPutra" min="0" inputmode="numeric">
             </div>
             <div class="field">
               <label for="inputIzinPutra">Izin Putra</label>
-              <input type="number" id="inputIzinPutra" min="0">
+              <input type="number" id="inputIzinPutra" min="0" inputmode="numeric">
             </div>
             <div class="field">
               <label for="inputAlfaPutra">Alfa Putra</label>
-              <input type="number" id="inputAlfaPutra" min="0">
+              <input type="number" id="inputAlfaPutra" min="0" inputmode="numeric">
             </div>
           </div>
         </div>
@@ -316,15 +354,15 @@
           <div class="grid grid--three">
             <div class="field">
               <label for="inputHadirPutri">Hadir Putri</label>
-              <input type="number" id="inputHadirPutri" min="0">
+              <input type="number" id="inputHadirPutri" min="0" inputmode="numeric">
             </div>
             <div class="field">
               <label for="inputIzinPutri">Izin Putri</label>
-              <input type="number" id="inputIzinPutri" min="0">
+              <input type="number" id="inputIzinPutri" min="0" inputmode="numeric">
             </div>
             <div class="field">
               <label for="inputAlfaPutri">Alfa Putri</label>
-              <input type="number" id="inputAlfaPutri" min="0">
+              <input type="number" id="inputAlfaPutri" min="0" inputmode="numeric">
             </div>
           </div>
         </div>
@@ -341,6 +379,8 @@
       </div>
     </div>
   </div>
+
+  <div id="toastBanner" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="script.js" defer></script>
 </body>

@@ -1,5 +1,6 @@
 # Anti-push Google Apps Script & rahasia lokal
 *.gs
+Code.gs
 gas/
 .env
 .env.*

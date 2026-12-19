@@ -1,6 +1,8 @@
 {
+  "id": "./",
   "name": "OS Studio Karanganyar Barat",
   "short_name": "OS Studio",
+  "description": "Aplikasi presensi, penyapaan wilayah, rekap harian, dan evaluasi OS Studio Karanganyar Barat.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

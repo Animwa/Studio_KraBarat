@@ -1,7 +1,20 @@
 // ==========================================
-// KONFIGURASI BACKEND (set window.OS_GAS_URL di luar Git / env)
+// KONFIGURASI BACKEND (localStorage "os_gas_url" / window.OS_GAS_URL)
 // ==========================================
-const currentGasUrl = (window.OS_GAS_URL || "").trim();
+const GAS_URL_STORAGE_KEY = "os_gas_url";
+
+function readStoredGasUrl() {
+  try {
+    return (localStorage.getItem(GAS_URL_STORAGE_KEY) || "").trim();
+  } catch (_) {
+    return "";
+  }
+}
+
+let currentGasUrl = (window.OS_GAS_URL || readStoredGasUrl() || "").trim();
+if (currentGasUrl) {
+  window.OS_GAS_URL = currentGasUrl;
+}
 
 let appData = {
   wilayah: [],
@@ -14,6 +27,7 @@ let isAdmin = sessionStorage.getItem("os_admin_auth") === "true";
 let adminSessionSecret = sessionStorage.getItem("os_admin_secret") || "";
 let activeActivityIdForPresensi = null;
 let deferredPwaPrompt = null;
+let toastTimer = null;
 
 const fallbackWilayah = [
   { Desa: "Banjarharjo", Kelompok: "Mojotelu Timur" }, { Desa: "Banjarharjo", Kelompok: "Mojotelu Barat" }, { Desa: "Banjarharjo", Kelompok: "Babatok Selatan" }, { Desa: "Banjarharjo", Kelompok: "Babatok Utara" }, { Desa: "Banjarharjo", Kelompok: "Manggal Barat" }, { Desa: "Banjarharjo", Kelompok: "Manggal Utara" }, { Desa: "Banjarharjo", Kelompok: "Manggal Timur" }, { Desa: "Banjarharjo", Kelompok: "Mirukun" }, { Desa: "Banjarharjo", Kelompok: "Karangmanis" }, { Desa: "Banjarharjo", Kelompok: "Sumberan" }, { Desa: "Banjarharjo", Kelompok: "Jatiarum" },
@@ -22,6 +36,9 @@ const fallbackWilayah = [
   { Desa: "Jaten", Kelompok: "Celep" }, { Desa: "Jaten", Kelompok: "Bulu Utara" }, { Desa: "Jaten", Kelompok: "Bulu Selatan 1" }, { Desa: "Jaten", Kelompok: "Bulu Selatan 2" }, { Desa: "Jaten", Kelompok: "Jatimalang" }, { Desa: "Jaten", Kelompok: "Sapen" }, { Desa: "Jaten", Kelompok: "Ngiri Barat" }, { Desa: "Jaten", Kelompok: "Ngiri Timur" }, { Desa: "Jaten", Kelompok: "Ngiri Utara" }, { Desa: "Jaten", Kelompok: "Karangsono" }, { Desa: "Jaten", Kelompok: "Jumok 1" }, { Desa: "Jaten", Kelompok: "Jumok 2" }
 ];
 
+// ==========================================
+// UTILITAS (TANGGAL LOKAL WIB, VALIDASI URL, ESCAPE)
+// ==========================================
 function escapeHtml(value) {
   if (value === null || value === undefined) return "";
   return String(value)
@@ -32,11 +49,103 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function normalizeDateKey(value) {
+  if (!value) return "";
+  return String(value).split("T")[0].trim();
+}
+
+function parseDateLocal(dateStr) {
+  const normalized = normalizeDateKey(dateStr);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+  return new Date(dateStr);
+}
+
 function formatDateIndo(dateStr) {
   if (!dateStr) return "-";
-  const d = new Date(dateStr);
+  const d = parseDateLocal(dateStr);
   if (isNaN(d.getTime())) return String(dateStr);
   return d.toLocaleDateString("id-ID", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+}
+
+function validateGasUrl(rawUrl) {
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed) {
+    return { valid: true, url: "", isEmpty: true };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch (_) {
+    return { valid: false, message: "Format URL tidak valid. Gunakan URL http:// atau https:// lengkap." };
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return { valid: false, message: "URL harus diawali https:// atau http://." };
+  }
+  const isGasHost =
+    parsed.hostname === "script.google.com" ||
+    parsed.hostname === "script.googleusercontent.com";
+  if (isGasHost && !parsed.pathname.endsWith("/exec")) {
+    return {
+      valid: false,
+      message: "URL Google Apps Script Web App harus berakhiran /exec (bukan /dev atau /edit)."
+    };
+  }
+  return { valid: true, url: parsed.toString(), isEmpty: false };
+}
+
+function syncGasUrlRuntime(url) {
+  const clean = String(url || "").trim();
+  currentGasUrl = clean;
+  window.OS_GAS_URL = clean;
+  try {
+    if (clean) {
+      localStorage.setItem(GAS_URL_STORAGE_KEY, clean);
+    } else {
+      localStorage.removeItem(GAS_URL_STORAGE_KEY);
+    }
+  } catch (_) {
+    // Abaikan jika storage diblokir browser
+  }
+}
+
+function showToast(message, type = "info") {
+  const el = document.getElementById("toastBanner");
+  if (!el) return;
+  el.textContent = message;
+  el.className = "toast" + (type === "success" ? " toast--success" : type === "error" ? " toast--error" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.add("hidden");
+  }, 3200);
+}
+
+function setAdminModalNotice(message, type = "info") {
+  const el = document.getElementById("adminModalNotice");
+  if (!el) return;
+  if (!message) {
+    el.className = "modal__notice hidden";
+    el.textContent = "";
+    return;
+  }
+  el.textContent = message;
+  el.className = `modal__notice modal__notice--${type}`;
+}
+
+function setAdminButtonsBusy(busy) {
+  ["btnVerifyAdmin", "btnSaveGasUrl", "btnResetGasUrl"].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = busy;
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -44,7 +153,7 @@ document.addEventListener("DOMContentLoaded", () => {
   updateAuthUI();
   loadAppData();
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getLocalDateString();
   const dateInput = document.getElementById("penyapaanTanggal");
   if (dateInput && !dateInput.value) {
     dateInput.value = todayStr;
@@ -52,6 +161,26 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   const nameInput = document.getElementById("penyapaanKegiatanNama");
   if (nameInput) nameInput.addEventListener("input", renderPenyapaan);
+
+  const adminForm = document.getElementById("adminLoginForm");
+  if (adminForm) {
+    adminForm.addEventListener("submit", e => {
+      e.preventDefault();
+      verifyAdminLogin();
+    });
+  }
+
+  document.getElementById("adminLoginModal")?.addEventListener("click", e => {
+    if (e.target.id === "adminLoginModal") closeAdminModal();
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      closeAdminModal();
+      closeActivityModal();
+      closePresensiModal();
+    }
+  });
 });
 
 // PWA Install & Service Worker
@@ -78,55 +207,83 @@ if ("serviceWorker" in navigator) {
 // ==========================================
 // KONEKSI BACKEND
 // ==========================================
-async function loadAppData() {
+async function loadAppData(overrideUrl) {
+  const targetUrl = (overrideUrl !== undefined ? overrideUrl : (currentGasUrl || window.OS_GAS_URL || "")).trim();
   const loadingEl = document.getElementById("loadingIndicator");
   const loadingText = document.getElementById("loadingText");
+  const loadingIcon = document.getElementById("loadingIcon");
+
   loadingEl.classList.remove("hidden");
+  loadingIcon?.classList.add("fa-spin");
   loadingText.textContent = "Memuat data dari Google Apps Script...";
 
-  if (!currentGasUrl) {
-    loadingText.textContent = "URL GAS belum diatur (window.OS_GAS_URL). Menggunakan data wilayah lokal.";
-    appData.wilayah = fallbackWilayah;
-    setTimeout(() => loadingEl.classList.add("hidden"), 900);
+  if (!targetUrl) {
+    loadingIcon?.classList.remove("fa-spin");
+    loadingText.textContent = "Mode wilayah lokal aktif (URL GAS belum diatur). Ketuk logo 5x atau Ctrl+M untuk menghubungkan.";
+    appData = {
+      wilayah: fallbackWilayah,
+      aktivitas: [],
+      penyapaan: [],
+      presensi: []
+    };
     renderAllTabs();
+    setTimeout(() => loadingEl.classList.add("hidden"), 2200);
     return;
   }
 
   try {
-    const response = await fetch(currentGasUrl + "?action=getAllData");
+    const sep = targetUrl.includes("?") ? "&" : "?";
+    const response = await fetch(`${targetUrl}${sep}action=getAllData`, {
+      method: "GET",
+      cache: "no-store"
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
     const json = await response.json();
     appData.wilayah = json.wilayah?.length ? json.wilayah : fallbackWilayah;
-    appData.aktivitas = json.aktivitas || [];
-    appData.penyapaan = json.penyapaan || [];
-    appData.presensi = json.presensi || [];
+    appData.aktivitas = Array.isArray(json.aktivitas) ? json.aktivitas : [];
+    appData.penyapaan = Array.isArray(json.penyapaan) ? json.penyapaan : [];
+    appData.presensi = Array.isArray(json.presensi) ? json.presensi : [];
     loadingEl.classList.add("hidden");
     renderAllTabs();
   } catch (err) {
     console.error("Gagal memuat data:", err);
+    loadingIcon?.classList.remove("fa-spin");
     loadingText.textContent = "Gagal terhubung ke GAS. Menggunakan data wilayah lokal.";
     appData.wilayah = fallbackWilayah;
-    setTimeout(() => loadingEl.classList.add("hidden"), 1500);
     renderAllTabs();
+    setTimeout(() => loadingEl.classList.add("hidden"), 2500);
   }
 }
 
-async function callGasBackend(payload) {
-  if (!currentGasUrl) {
+async function callGasBackend(payload, overrideUrl) {
+  const targetUrl = (overrideUrl !== undefined ? overrideUrl : (currentGasUrl || window.OS_GAS_URL || "")).trim();
+  if (!targetUrl) {
     throw new Error("URL backend belum dikonfigurasi.");
   }
   const body = Object.assign({}, payload);
   if (payload.action !== "verifyAdmin" && adminSessionSecret) {
     body.adminPassword = adminSessionSecret;
   }
-  const response = await fetch(currentGasUrl, {
+  const response = await fetch(targetUrl, {
     method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify(body)
   });
-  return response.json();
+  if (!response.ok) {
+    throw new Error(`Respons server gagal (HTTP ${response.status}).`);
+  }
+  const rawText = await response.text();
+  try {
+    return JSON.parse(rawText);
+  } catch (_) {
+    throw new Error("Respons backend bukan JSON valid. Pastikan URL berakhiran /exec dan akses Web App diatur publik.");
+  }
 }
 
 // ==========================================
-// NAVIGASI & ADMIN AUTH
+// NAVIGASI & ADMIN AUTH (5x klik / Ctrl+M / Ctrl+Alt+M)
 // ==========================================
 function switchTab(tabId) {
   document.querySelectorAll(".tab-content").forEach(el => el.classList.add("hidden"));
@@ -150,7 +307,9 @@ function initAdminAccessTriggers() {
   });
 
   document.addEventListener("keydown", e => {
-    if (e.ctrlKey && e.altKey && e.key.toLowerCase() === "m") {
+    if (e.repeat) return;
+    // Dukung Ctrl+M dan Ctrl+Alt+M
+    if (e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLowerCase() === "m") {
       e.preventDefault();
       openAdminModal();
     }
@@ -158,35 +317,125 @@ function initAdminAccessTriggers() {
 }
 
 function openAdminModal() {
-  if (isAdmin) return alert("Anda sudah masuk sebagai Admin.");
-  document.getElementById("adminLoginModal").classList.remove("hidden");
-  const input = document.getElementById("adminPasswordInput");
-  input.value = "";
-  input.focus();
+  const modal = document.getElementById("adminLoginModal");
+  if (!modal) return;
+  modal.classList.remove("hidden");
+
+  const urlInput = document.getElementById("adminGasUrlInput");
+  const passInput = document.getElementById("adminPasswordInput");
+  if (urlInput) urlInput.value = currentGasUrl || "";
+  if (passInput) passInput.value = "";
+
+  if (isAdmin) {
+    setAdminModalNotice("Anda sudah masuk sebagai Admin. Anda tetap dapat memperbarui atau mereset URL GAS.", "success");
+  } else if (currentGasUrl) {
+    setAdminModalNotice("URL tersimpan terdeteksi. Masukkan sandi admin untuk masuk, atau ubah/reset URL di atas.", "info");
+  } else {
+    setAdminModalNotice("", "info");
+  }
+
+  if (urlInput && !urlInput.value) {
+    urlInput.focus();
+  } else if (passInput) {
+    passInput.focus();
+  }
 }
 
 function closeAdminModal() {
-  document.getElementById("adminLoginModal").classList.add("hidden");
+  document.getElementById("adminLoginModal")?.classList.add("hidden");
+  setAdminModalNotice("", "info");
+}
+
+async function saveGasUrlOnly() {
+  const urlInput = document.getElementById("adminGasUrlInput");
+  const validation = validateGasUrl(urlInput?.value || "");
+  if (!validation.valid) {
+    setAdminModalNotice(validation.message, "error");
+    urlInput?.focus();
+    return;
+  }
+
+  syncGasUrlRuntime(validation.url);
+  if (urlInput) urlInput.value = validation.url;
+
+  setAdminButtonsBusy(true);
+  try {
+    await loadAppData(validation.url);
+    const msg = validation.isEmpty
+      ? "URL dikosongkan. Kembali ke mode wilayah lokal."
+      : "URL Apps Script disimpan & data dimuat ulang.";
+    setAdminModalNotice(msg, "success");
+    showToast(msg, "success");
+  } finally {
+    setAdminButtonsBusy(false);
+  }
+}
+
+async function resetGasUrl() {
+  const urlInput = document.getElementById("adminGasUrlInput");
+  if (urlInput) urlInput.value = "";
+  syncGasUrlRuntime("");
+  setAdminButtonsBusy(true);
+  try {
+    await loadAppData("");
+    setAdminModalNotice("URL tersimpan dihapus. Aplikasi kembali ke mode wilayah lokal.", "info");
+    showToast("Kembali ke mode wilayah lokal.", "info");
+  } finally {
+    setAdminButtonsBusy(false);
+  }
 }
 
 async function verifyAdminLogin() {
-  const pass = document.getElementById("adminPasswordInput").value;
-  if (!pass) return;
+  const urlInput = document.getElementById("adminGasUrlInput");
+  const passInput = document.getElementById("adminPasswordInput");
+  const rawUrl = (urlInput?.value || "").trim();
+  const pass = (passInput?.value || "").trim();
+
+  // Validasi format URL sebelum verifikasi (pakai URL baru jika diisi, atau fallback ke tersimpan)
+  const validation = validateGasUrl(rawUrl || currentGasUrl);
+  if (!validation.valid) {
+    setAdminModalNotice(validation.message, "error");
+    urlInput?.focus();
+    return;
+  }
+
+  const targetUrl = validation.url;
+  if (!targetUrl) {
+    setAdminModalNotice("Isi URL Google Apps Script Web App (.../exec) terlebih dahulu.", "error");
+    urlInput?.focus();
+    return;
+  }
+
+  if (!pass) {
+    setAdminModalNotice("Masukkan sandi / kode admin.", "error");
+    passInput?.focus();
+    return;
+  }
+
+  setAdminButtonsBusy(true);
+  setAdminModalNotice("Memverifikasi sandi admin ke backend...", "info");
+
   try {
-    const res = await callGasBackend({ action: "verifyAdmin", password: pass });
+    // Verifikasi memakai URL baru SEBELUM menyimpan ke localStorage / sessionStorage
+    const res = await callGasBackend({ action: "verifyAdmin", password: pass }, targetUrl);
     if (res && res.valid === true) {
+      syncGasUrlRuntime(targetUrl);
       isAdmin = true;
       adminSessionSecret = pass;
       sessionStorage.setItem("os_admin_auth", "true");
       sessionStorage.setItem("os_admin_secret", pass);
+
       closeAdminModal();
       updateAuthUI();
-      alert("Berhasil masuk sebagai Admin!");
+      await loadAppData(targetUrl);
+      showToast("Berhasil masuk sebagai Admin & data dimuat ulang.", "success");
     } else {
-      alert("Sandi admin salah atau belum dikonfigurasi di server.");
+      setAdminModalNotice("Sandi admin salah atau ADMIN_TOKEN_SHA256 belum dikonfigurasi di server.", "error");
     }
   } catch (e) {
-    alert("Gagal memverifikasi admin: " + (e.message || "koneksi gagal."));
+    setAdminModalNotice("Gagal memverifikasi admin: " + (e.message || "koneksi gagal."), "error");
+  } finally {
+    setAdminButtonsBusy(false);
   }
 }
 
@@ -197,7 +446,7 @@ function logoutAdmin() {
   sessionStorage.removeItem("os_admin_secret");
   updateAuthUI();
   switchTab("beranda");
-  alert("Keluar dari Mode Admin.");
+  showToast("Keluar dari Mode Admin.", "info");
 }
 
 function updateAuthUI() {
@@ -252,7 +501,7 @@ function renderBeranda() {
   }
 
   container.innerHTML = appData.aktivitas.map(act => `
-    <article class="activity-card" onclick="openPresensiModal('${escapeHtml(act.Id)}', '${escapeHtml(act.NamaKegiatan)}')">
+    <article class="activity-card" onclick="openPresensiModal('${escapeHtml(act.Id)}')">
       <div>
         <div class="activity-card__top">
           <span class="date-pill">${escapeHtml(formatDateIndo(act.Tanggal))}</span>
@@ -272,13 +521,13 @@ function renderBeranda() {
 function openActivityModal() {
   document.getElementById("activityModal").classList.remove("hidden");
   document.getElementById("actName").value = "";
-  document.getElementById("actDate").value = new Date().toISOString().split("T")[0];
+  document.getElementById("actDate").value = getLocalDateString();
   document.getElementById("actMateri").value = "";
   document.getElementById("actPenyampai").value = "";
 }
 
 function closeActivityModal() {
-  document.getElementById("activityModal").classList.add("hidden");
+  document.getElementById("activityModal")?.classList.add("hidden");
 }
 
 async function saveNewActivity() {
@@ -287,23 +536,30 @@ async function saveNewActivity() {
   const materi = document.getElementById("actMateri").value.trim();
   const penyampai = document.getElementById("actPenyampai").value.trim();
 
-  if (!namaKegiatan || !tanggal) return alert("Nama kegiatan dan tanggal wajib diisi!");
+  if (!namaKegiatan || !tanggal) return showToast("Nama kegiatan dan tanggal wajib diisi!", "error");
   try {
     const res = await callGasBackend({ action: "saveActivity", namaKegiatan, tanggal, materi, penyampai });
-    if (res.status !== "success") return alert(res.message || "Gagal menyimpan kegiatan.");
-    appData.aktivitas.push({ Id: res.id || ("ACT_" + Date.now()), NamaKegiatan: namaKegiatan, Tanggal: tanggal, Materi: materi, Penyampai: penyampai });
+    if (res.status !== "success") return showToast(res.message || "Gagal menyimpan kegiatan.", "error");
+    appData.aktivitas.push({
+      Id: res.id || ("ACT_" + Date.now()),
+      NamaKegiatan: namaKegiatan,
+      Tanggal: tanggal,
+      Materi: materi,
+      Penyampai: penyampai
+    });
     closeActivityModal();
     renderBeranda();
     if (isAdmin) populateEvaluasiFilters();
-    alert("Kegiatan berhasil dibuat!");
+    showToast("Kegiatan berhasil dibuat!", "success");
   } catch (e) {
-    alert("Gagal menyimpan kegiatan: " + e.message);
+    showToast("Gagal menyimpan kegiatan: " + e.message, "error");
   }
 }
 
-function openPresensiModal(activityId, activityName) {
+function openPresensiModal(activityId) {
+  const activity = appData.aktivitas.find(a => String(a.Id) === String(activityId));
   activeActivityIdForPresensi = activityId;
-  document.getElementById("presensiModalTitle").textContent = `Presensi: ${activityName}`;
+  document.getElementById("presensiModalTitle").textContent = `Presensi: ${activity ? activity.NamaKegiatan : activityId}`;
   const desaSet = [...new Set(appData.wilayah.map(w => w.Desa))];
   document.getElementById("presensiDesaSelect").innerHTML = desaSet.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
   onPresensiDesaChange();
@@ -311,7 +567,7 @@ function openPresensiModal(activityId, activityName) {
 }
 
 function closePresensiModal() {
-  document.getElementById("presensiModal").classList.add("hidden");
+  document.getElementById("presensiModal")?.classList.add("hidden");
   activeActivityIdForPresensi = null;
 }
 
@@ -347,18 +603,18 @@ async function submitPresensiData() {
     activityId: activeActivityIdForPresensi,
     desa,
     kelompok,
-    hadirPutra: parseInt(document.getElementById("inputHadirPutra").value, 10) || 0,
-    izinPutra: parseInt(document.getElementById("inputIzinPutra").value, 10) || 0,
-    alfaPutra: parseInt(document.getElementById("inputAlfaPutra").value, 10) || 0,
-    hadirPutri: parseInt(document.getElementById("inputHadirPutri").value, 10) || 0,
-    izinPutri: parseInt(document.getElementById("inputIzinPutri").value, 10) || 0,
-    alfaPutri: parseInt(document.getElementById("inputAlfaPutri").value, 10) || 0,
+    hadirPutra: Math.max(0, parseInt(document.getElementById("inputHadirPutra").value, 10) || 0),
+    izinPutra: Math.max(0, parseInt(document.getElementById("inputIzinPutra").value, 10) || 0),
+    alfaPutra: Math.max(0, parseInt(document.getElementById("inputAlfaPutra").value, 10) || 0),
+    hadirPutri: Math.max(0, parseInt(document.getElementById("inputHadirPutri").value, 10) || 0),
+    izinPutri: Math.max(0, parseInt(document.getElementById("inputIzinPutri").value, 10) || 0),
+    alfaPutri: Math.max(0, parseInt(document.getElementById("inputAlfaPutri").value, 10) || 0),
     keterangan: document.getElementById("inputKeterangan").value.trim()
   };
 
   try {
     const res = await callGasBackend(payload);
-    if (res.status !== "success") return alert(res.message || "Gagal menyimpan presensi.");
+    if (res.status !== "success") return showToast(res.message || "Gagal menyimpan presensi.", "error");
     const record = {
       ActivityId: activeActivityIdForPresensi, Desa: desa, Kelompok: kelompok,
       HadirPutra: payload.hadirPutra, IzinPutra: payload.izinPutra, AlfaPutra: payload.alfaPutra,
@@ -371,9 +627,9 @@ async function submitPresensiData() {
     closePresensiModal();
     renderRekap();
     if (isAdmin) renderEvaluasi();
-    alert("Data presensi berhasil disimpan / diperbarui!");
+    showToast("Data presensi berhasil disimpan / diperbarui!", "success");
   } catch (e) {
-    alert("Gagal menyimpan presensi: " + e.message);
+    showToast("Gagal menyimpan presensi: " + e.message, "error");
   }
 }
 
@@ -385,7 +641,7 @@ function renderPenyapaan() {
   if (!container) return;
 
   const currentNamaKegiatan = document.getElementById("penyapaanKegiatanNama")?.value.trim() || "";
-  const currentTanggal = document.getElementById("penyapaanTanggal")?.value || new Date().toISOString().split("T")[0];
+  const currentTanggal = document.getElementById("penyapaanTanggal")?.value || getLocalDateString();
 
   const currentDaySapaMap = {};
   const freqMap = {};
@@ -394,7 +650,10 @@ function renderPenyapaan() {
     const k = p.Kelompok || p.kelompok;
     const s = p.Status || p.status;
     if (s === "Sapa") freqMap[`${d}_${k}`] = (freqMap[`${d}_${k}`] || 0) + 1;
-    if ((p.NamaKegiatan || p.namaKegiatan || "").trim() === currentNamaKegiatan && (p.Tanggal || p.tanggal || "").trim() === currentTanggal) {
+    if (
+      (p.NamaKegiatan || p.namaKegiatan || "").trim() === currentNamaKegiatan &&
+      normalizeDateKey(p.Tanggal || p.tanggal) === currentTanggal
+    ) {
       currentDaySapaMap[`${d}_${k}`] = s;
     }
   });
@@ -441,10 +700,10 @@ function renderPenyapaan() {
 }
 
 async function submitPenyapaanData() {
-  if (!isAdmin) return alert("Akses ditolak! Hanya Admin yang dapat mengirim penyapaan.");
+  if (!isAdmin) return showToast("Akses ditolak! Hanya Admin yang dapat mengirim penyapaan.", "error");
   const namaKegiatan = document.getElementById("penyapaanKegiatanNama").value.trim();
   const tanggal = document.getElementById("penyapaanTanggal").value;
-  if (!namaKegiatan || !tanggal) return alert("Mohon isi Nama Kegiatan dan Tanggal terlebih dahulu!");
+  if (!namaKegiatan || !tanggal) return showToast("Mohon isi Nama Kegiatan dan Tanggal terlebih dahulu!", "error");
 
   const items = [...document.querySelectorAll(".sapa-radio:checked")].map(r => ({
     desa: r.getAttribute("data-desa"),
@@ -456,17 +715,23 @@ async function submitPenyapaanData() {
 
   try {
     const res = await callGasBackend({ action: "savePenyapaan", namaKegiatan, tanggal, items });
-    if (res.status !== "success") return alert(res.message || "Gagal menyimpan penyapaan.");
+    if (res.status !== "success") return showToast(res.message || "Gagal menyimpan penyapaan.", "error");
     items.forEach(item => {
       const idx = appData.penyapaan.findIndex(p =>
         (p.NamaKegiatan || p.namaKegiatan || "").trim() === namaKegiatan &&
-        (p.Tanggal || p.tanggal || "").trim() === tanggal &&
+        normalizeDateKey(p.Tanggal || p.tanggal) === tanggal &&
         (p.Desa || p.desa) === item.desa &&
         (p.Kelompok || p.kelompok) === item.kelompok
       );
       if (item.status === "Sapa") {
         if (idx > -1) appData.penyapaan[idx].Status = "Sapa";
-        else appData.penyapaan.push(item);
+        else appData.penyapaan.push({
+          NamaKegiatan: namaKegiatan,
+          Tanggal: tanggal,
+          Desa: item.desa,
+          Kelompok: item.kelompok,
+          Status: "Sapa"
+        });
       } else if (idx > -1) {
         appData.penyapaan.splice(idx, 1);
       }
@@ -474,9 +739,9 @@ async function submitPenyapaanData() {
     renderPenyapaan();
     renderRekap();
     if (isAdmin) { populateEvaluasiFilters(); renderEvaluasi(); }
-    alert("Data penyapaan berhasil disimpan!");
+    showToast("Data penyapaan berhasil disimpan!", "success");
   } catch (e) {
-    alert("Gagal menyimpan penyapaan: " + e.message);
+    showToast("Gagal menyimpan penyapaan: " + e.message, "error");
   }
 }
 
@@ -490,7 +755,7 @@ function renderRekap() {
   const sessionMap = {};
   appData.penyapaan.forEach(p => {
     const kegiatanName = p.NamaKegiatan || p.namaKegiatan || "Kegiatan Penyapaan Umum";
-    const rawDate = p.Tanggal || p.tanggal || "-";
+    const rawDate = normalizeDateKey(p.Tanggal || p.tanggal) || "-";
     const key = `${kegiatanName}___${rawDate}`;
     if (!sessionMap[key]) sessionMap[key] = { namaKegiatan: kegiatanName, tanggal: rawDate, disapaList: [] };
     if ((p.Status || p.status) === "Sapa") {
@@ -540,13 +805,13 @@ function populateEvaluasiFilters() {
   if (actFilter) {
     const val = actFilter.value;
     actFilter.innerHTML = `<option value="ALL">Semua Kegiatan</option>` + appData.aktivitas.map(a => `<option value="${escapeHtml(a.Id)}">${escapeHtml(a.NamaKegiatan)} (${escapeHtml(formatDateIndo(a.Tanggal))})</option>`).join("");
-    actFilter.value = val;
+    actFilter.value = val || "ALL";
   }
   if (desaFilter) {
     const val = desaFilter.value;
     const desaSet = [...new Set(appData.wilayah.map(w => w.Desa))];
     desaFilter.innerHTML = `<option value="ALL">Semua Desa</option>` + desaSet.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
-    desaFilter.value = val;
+    desaFilter.value = val || "ALL";
   }
 }
 
