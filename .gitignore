@@ -1,0 +1,7 @@
+# Anti-push Google Apps Script & rahasia lokal
+*.gs
+gas/
+.env
+.env.*
+*.local
+secrets.*

@@ -1,363 +1,346 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OS Studio Karanganyar Barat</title>
-    <!-- Favicon dari GitHub -->
-    <link rel="icon" type="image/jpeg" href="logoos.jpeg">
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>OS Studio Karanganyar Barat</title>
+  <meta name="theme-color" content="#047857">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="logoos.jpeg">
+  <link rel="icon" type="image/jpeg" href="logoos.jpeg">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="styles.css">
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
-
-    <!-- Header / Navbar -->
-    <header class="bg-emerald-700 text-white shadow-md sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
-            <div class="flex items-center space-x-3 cursor-pointer select-none" id="logoContainer" title="Ketuk 5 kali untuk akses admin">
-                <img src="logoos.jpeg" alt="Logo OS" class="w-10 h-10 rounded-full object-cover border-2 border-white shadow">
-                <div>
-                    <h1 class="font-bold text-lg leading-tight">OS Studio</h1>
-                    <p class="text-xs text-emerald-200">Karanganyar Barat</p>
-                </div>
-            </div>
-            
-            <!-- Badge Status Admin / Viewer -->
-            <div id="authStatus" class="flex items-center space-x-2">
-                <span id="roleBadge" class="px-3 py-1 bg-emerald-800 text-emerald-100 text-xs font-semibold rounded-full border border-emerald-600">
-                    <i class="fa-solid fa-eye mr-1"></i> Mode Publik (Viewer)
-                </span>
-                <button id="btnLogout" onclick="logoutAdmin()" class="hidden px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-full transition shadow">
-                    <i class="fa-solid fa-right-from-bracket mr-1"></i> Keluar Admin
-                </button>
-            </div>
+<body>
+  <header class="topbar">
+    <div class="container topbar__inner">
+      <div class="brand" id="logoContainer" title="Ketuk 5 kali untuk akses admin">
+        <img src="logoos.jpeg" alt="Logo OS" class="brand__logo">
+        <div>
+          <h1 class="brand__title">OS Studio</h1>
+          <p class="brand__subtitle">Karanganyar Barat</p>
         </div>
+      </div>
 
-        <!-- Navigasi Tab -->
-        <nav class="bg-emerald-800 border-t border-emerald-600">
-            <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto space-x-2 py-2" id="navTabsContainer">
-                <button onclick="switchTab('beranda')" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg text-white bg-emerald-900 shadow transition whitespace-nowrap" data-tab="beranda">
-                    <i class="fa-solid fa-house mr-1.5"></i> Beranda
-                </button>
-                <button onclick="switchTab('penyapaan')" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg text-emerald-100 hover:bg-emerald-700 transition whitespace-nowrap" data-tab="penyapaan">
-                    <i class="fa-solid fa-comments mr-1.5"></i> Penyapaan
-                </button>
-                <button onclick="switchTab('rekap')" class="tab-btn px-4 py-2 text-sm font-medium rounded-lg text-emerald-100 hover:bg-emerald-700 transition whitespace-nowrap" data-tab="rekap">
-                    <i class="fa-solid fa-calendar-days mr-1.5"></i> Rekap Harian
-                </button>
-                <button onclick="switchTab('evaluasi')" id="tabEvaluasiBtn" class="tab-btn hidden px-4 py-2 text-sm font-medium rounded-lg text-emerald-100 hover:bg-emerald-700 transition whitespace-nowrap" data-tab="evaluasi">
-                    <i class="fa-solid fa-chart-pie mr-1.5"></i> Evaluasi (Admin)
-                </button>
-            </div>
-        </nav>
-    </header>
-
-    <!-- Main Content Area -->
-    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6">
-        
-        <!-- Indikator Loading / Koneksi -->
-        <div id="loadingIndicator" class="mb-6 p-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-sm flex items-center justify-between shadow-sm">
-            <div class="flex items-center space-x-2">
-                <i class="fa-solid fa-circle-notch fa-spin text-amber-600"></i>
-                <span id="loadingText">Menghubungkan ke Backend Google Apps Script...</span>
-            </div>
-            <button onclick="loadAppData()" class="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-xs font-medium transition">Muat Ulang</button>
-        </div>
-
-        <!-- TAB 1: BERANDA -->
-        <section id="tab-beranda" class="tab-content space-y-6">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-                <div>
-                    <h2 class="text-xl font-bold text-slate-800">Daftar Jadwal Kegiatan</h2>
-                    <p class="text-sm text-slate-500">Pilih kegiatan untuk melihat atau mengisi presensi kehadiran kelompok.</p>
-                </div>
-                <div id="adminActionContainer" class="hidden">
-                    <button onclick="openActivityModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow transition flex items-center">
-                        <i class="fa-solid fa-plus mr-2"></i> Buat Kegiatan Baru
-                    </button>
-                </div>
-            </div>
-
-            <!-- List Kegiatan -->
-            <div id="activityListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <!-- Diisi via JS -->
-            </div>
-        </section>
-
-        <!-- TAB 2: PENYAPAAN -->
-        <section id="tab-penyapaan" class="tab-content hidden space-y-6">
-            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h2 class="text-xl font-bold text-slate-800">Modul Penyapaan Wilayah</h2>
-                    <p class="text-sm text-slate-500">4 rekomendasi teratas (paling sedikit disapa) berada di posisi teratas.</p>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Nama Kegiatan Penyapaan</label>
-                        <input type="text" id="penyapaanKegiatanNama" placeholder="Contoh: Kunjungan Rutin" class="px-3 py-2 border rounded-xl text-sm w-full focus:ring-2 focus:ring-emerald-500 outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal</label>
-                        <input type="date" id="penyapaanTanggal" class="px-3 py-2 border rounded-xl text-sm w-full focus:ring-2 focus:ring-emerald-500 outline-none">
-                    </div>
-                </div>
-            </div>
-
-            <!-- Container Grid Desa untuk Penyapaan -->
-            <div id="penyapaanGridContainer" class="space-y-6">
-                <!-- Diisi via JS -->
-            </div>
-
-            <div id="penyapaanSubmitContainer" class="sticky bottom-4 flex justify-end hidden">
-                <button onclick="submitPenyapaanData()" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-lg transition flex items-center space-x-2">
-                    <i class="fa-solid fa-paper-plane"></i>
-                    <span>Kirim Hasil Penyapaan (Admin Only)</span>
-                </button>
-            </div>
-        </section>
-
-        <!-- TAB 3: REKAP HARIAN -->
-        <section id="tab-rekap" class="tab-content hidden space-y-6">
-            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-                <h2 class="text-xl font-bold text-slate-800">Rekapitulasi Riwayat Harian</h2>
-                <p class="text-sm text-slate-500">Ringkasan sesi kegiatan dan daftar kelompok yang telah disapa per desa.</p>
-            </div>
-            <div id="rekapContainer" class="space-y-6">
-                <!-- Diisi via JS -->
-            </div>
-        </section>
-
-       <!-- TAB 4: EVALUASI (KHUSUS ADMIN) -->
-        <section id="tab-evaluasi" class="tab-content hidden space-y-6">
-            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h2 class="text-xl font-bold text-slate-800">Pusat Analitik & Evaluasi</h2>
-                    <p class="text-sm text-slate-500">Akumulasi kehadiran dan frekuensi penyapaan per kelompok & desa.</p>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-                    <div class="w-full sm:w-48">
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Filter Desa</label>
-                        <select id="evaluasiDesaFilter" onchange="renderEvaluasi()" class="w-full px-3 py-2 border rounded-xl text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
-                            <option value="ALL">Semua Desa</option>
-                        </select>
-                    </div>
-                    <div class="w-full sm:w-64">
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Filter Kegiatan</label>
-                        <select id="evaluasiActivityFilter" onchange="renderEvaluasi()" class="w-full px-3 py-2 border rounded-xl text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
-                            <option value="ALL">Semua Kegiatan</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Indikator Kelompok Belum Mengisi Presensi dengan Jumlah Total -->
-            <div id="missingPresensiWrapper" class="hidden bg-amber-50 border border-amber-200 p-4 rounded-2xl shadow-sm space-y-2">
-                <h4 id="missingPresensiTitle" class="font-bold text-sm text-amber-800">
-                    <i class="fa-solid fa-triangle-exclamation mr-1.5"></i> Kelompok Belum Mengisi Presensi pada Kegiatan Ini:
-                </h4>
-                <div id="missingPresensiList" class="flex flex-wrap gap-1.5"></div>
-            </div>
-
-            <!-- Card Ringkasan Total Di Atas Rekapan -->
-            <!-- Card Ringkasan Total Di Atas Rekapan (4 Kolom: Hadir, Izin, Alfa, Jumlah Total) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl shadow-sm flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Total Hadir</p>
-                        <h3 id="summaryTotalHadir" class="text-2xl font-bold text-emerald-800">0</h3>
-                    </div>
-                    <div class="w-10 h-10 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center font-bold">
-                        <i class="fa-solid fa-user-check"></i>
-                    </div>
-                </div>
-                <div class="bg-amber-50 border border-amber-200 p-4 rounded-2xl shadow-sm flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-amber-600 uppercase tracking-wider">Total Izin</p>
-                        <h3 id="summaryTotalIzin" class="text-2xl font-bold text-amber-800">0</h3>
-                    </div>
-                    <div class="w-10 h-10 rounded-full bg-amber-200 text-amber-800 flex items-center justify-center font-bold">
-                        <i class="fa-solid fa-user-clock"></i>
-                    </div>
-                </div>
-                <div class="bg-rose-50 border border-rose-200 p-4 rounded-2xl shadow-sm flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-rose-600 uppercase tracking-wider">Total Alfa</p>
-                        <h3 id="summaryTotalAlfa" class="text-2xl font-bold text-rose-800">0</h3>
-                    </div>
-                    <div class="w-10 h-10 rounded-full bg-rose-200 text-rose-800 flex items-center justify-center font-bold">
-                        <i class="fa-solid fa-user-xmark"></i>
-                    </div>
-                </div>
-                <div class="bg-slate-100 border border-slate-200 p-4 rounded-2xl shadow-sm flex items-center justify-between">
-                    <div>
-                        <p class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Jumlah Total</p>
-                        <h3 id="summaryJumlahTotal" class="text-2xl font-bold text-slate-800">0</h3>
-                    </div>
-                    <div class="w-10 h-10 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold">
-                        <i class="fa-solid fa-calculator"></i>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-sm">
-                        <thead class="bg-slate-100 text-slate-700 font-semibold border-b">
-                            <tr>
-                                <th class="p-4 text-center w-12">No</th>
-                                <th class="p-4">Desa</th>
-                                <th class="p-4">Kelompok</th>
-                                <th class="p-4 text-center">Total Disapa</th>
-                                <th class="p-4 text-center">Hadir (Pa / Pi)</th>
-                                <th class="p-4 text-center">Izin (Pa / Pi)</th>
-                                <th class="p-4 text-center">Alfa (Pa / Pi)</th>
-                                <th class="p-4 text-center">Total</th>
-                            </tr>
-                        </thead>
-                        <tbody id="evaluasiTableBody" class="divide-y divide-slate-100">
-                            <!-- Diisi via JS -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- Modal Login Admin Rahasia -->
-    <div id="adminLoginModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
-            <div class="flex justify-between items-center">
-                <h3 class="font-bold text-lg text-slate-800"><i class="fa-solid fa-lock text-emerald-600 mr-2"></i> Akses Admin Rahasia</h3>
-                <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
-            </div>
-            <p class="text-xs text-slate-500">Masukkan sandi admin untuk masuk ke mode pengelolaan dan tab Evaluasi.</p>
-            <div>
-                <input type="password" id="adminPasswordInput" placeholder="Sandi admin..." class="w-full px-4 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
-            </div>
-            <div class="flex justify-end space-x-2 pt-2">
-                <button onclick="closeAdminModal()" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-medium transition">Batal</button>
-                <button onclick="verifyAdminLogin()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium transition shadow">Masuk</button>
-            </div>
-        </div>
+      <div id="authStatus" class="auth-bar">
+        <button id="btnInstallPwa" class="btn btn--install hidden" type="button" onclick="installPwaApp()">
+          <i class="fa-solid fa-download"></i>
+          <span>Install</span>
+        </button>
+        <span id="roleBadge" class="badge badge--viewer">
+          <i class="fa-solid fa-eye"></i> Mode Publik
+        </span>
+        <button id="btnLogout" onclick="logoutAdmin()" class="btn btn--danger hidden" type="button">
+          <i class="fa-solid fa-right-from-bracket"></i> Keluar
+        </button>
+      </div>
     </div>
 
-    <!-- Modal Tambah Kegiatan (Admin) -->
-    <div id="activityModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <div class="flex justify-between items-center">
-                <h3 class="font-bold text-lg text-slate-800">Buat Jadwal Kegiatan Baru</h3>
-                <button onclick="closeActivityModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
-            </div>
-            <div class="space-y-3">
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Nama Kegiatan</label>
-                    <input type="text" id="actName" class="w-full px-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal</label>
-                    <input type="date" id="actDate" class="w-full px-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Materi</label>
-                    <input type="text" id="actMateri" class="w-full px-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Penyampai</label>
-                    <input type="text" id="actPenyampai" class="w-full px-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-            </div>
-            <div class="flex justify-end space-x-2 pt-3">
-                <button onclick="closeActivityModal()" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-medium transition">Batal</button>
-                <button onclick="saveNewActivity()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium transition shadow">Simpan Kegiatan</button>
-            </div>
-        </div>
+    <nav class="subnav" aria-label="Navigasi Tab">
+      <div class="container subnav__inner" id="navTabsContainer">
+        <button onclick="switchTab('beranda')" class="tab-btn is-active" data-tab="beranda" type="button">
+          <i class="fa-solid fa-house"></i> Beranda
+        </button>
+        <button onclick="switchTab('penyapaan')" class="tab-btn" data-tab="penyapaan" type="button">
+          <i class="fa-solid fa-comments"></i> Penyapaan
+        </button>
+        <button onclick="switchTab('rekap')" class="tab-btn" data-tab="rekap" type="button">
+          <i class="fa-solid fa-calendar-days"></i> Rekap Harian
+        </button>
+        <button onclick="switchTab('evaluasi')" id="tabEvaluasiBtn" class="tab-btn hidden" data-tab="evaluasi" type="button">
+          <i class="fa-solid fa-chart-pie"></i> Evaluasi (Admin)
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <div id="loadingIndicator" class="alert alert--amber">
+      <div class="alert__msg">
+        <i class="fa-solid fa-circle-notch fa-spin"></i>
+        <span id="loadingText">Menghubungkan ke Backend Google Apps Script...</span>
+      </div>
+      <button onclick="loadAppData()" class="btn btn--amber btn--sm" type="button">Muat Ulang</button>
     </div>
 
-    <!-- Modal Presensi Kelompok (Putra & Putri terpisah + Keterangan) -->
-    <div id="presensiModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center">
-                <div>
-                    <h3 id="presensiModalTitle" class="font-bold text-lg text-slate-800">Isi Presensi Kelompok</h3>
-                    <p id="presensiModalSub" class="text-xs text-slate-500">Pilih desa dan kelompok untuk memperbarui data.</p>
-                </div>
-                <button onclick="closePresensiModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
-            </div>
-
-            <div class="space-y-4 pt-2">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Pilih Desa</label>
-                        <select id="presensiDesaSelect" onchange="onPresensiDesaChange()" class="w-full px-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500">
-                            <!-- Diisi via JS -->
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Pilih Kelompok</label>
-                        <select id="presensiKelompokSelect" onchange="onPresensiKelompokChange()" class="w-full px-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500">
-                            <!-- Diisi via JS -->
-                        </select>
-                    </div>
-                </div>
-
-                <div id="existingStatusNotice" class="hidden p-3 bg-blue-50 border border-blue-200 text-blue-700 text-xs rounded-xl flex items-center justify-between">
-                    <span><i class="fa-solid fa-circle-info mr-1"></i> Data presensi untuk kelompok ini sudah ada (Mode Edit / Update).</span>
-                </div>
-
-                <!-- Grid Putra -->
-                <div class="space-y-2">
-                    <h4 class="text-xs font-bold text-emerald-800 uppercase tracking-wider"><i class="fa-solid fa-mars mr-1"></i> Data Presensi Putra</h4>
-                    <div class="grid grid-cols-3 gap-3 bg-emerald-50/50 p-3 rounded-xl border border-emerald-100">
-                        <div>
-                            <label class="block text-[11px] font-semibold text-emerald-700 mb-1">Hadir Putra</label>
-                            <input type="number" id="inputHadirPutra" min="0" placeholder="" class="w-full px-3 py-2 border rounded-xl text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-amber-700 mb-1">Izin Putra</label>
-                            <input type="number" id="inputIzinPutra" min="0" placeholder="" class="w-full px-3 py-2 border rounded-xl text-sm bg-white outline-none focus:ring-2 focus:ring-amber-500">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-rose-700 mb-1">Alfa Putra</label>
-                            <input type="number" id="inputAlfaPutra" min="0" placeholder="" class="w-full px-3 py-2 border rounded-xl text-sm bg-white outline-none focus:ring-2 focus:ring-rose-500">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Grid Putri -->
-                <div class="space-y-2">
-                    <h4 class="text-xs font-bold text-pink-800 uppercase tracking-wider"><i class="fa-solid fa-venus mr-1"></i> Data Presensi Putri</h4>
-                    <div class="grid grid-cols-3 gap-3 bg-pink-50/50 p-3 rounded-xl border border-pink-100">
-                        <div>
-                            <label class="block text-[11px] font-semibold text-emerald-700 mb-1">Hadir Putri</label>
-                            <input type="number" id="inputHadirPutri" min="0" placeholder="" class="w-full px-3 py-2 border rounded-xl text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-amber-700 mb-1">Izin Putri</label>
-                            <input type="number" id="inputIzinPutri" min="0" placeholder="" class="w-full px-3 py-2 border rounded-xl text-sm bg-white outline-none focus:ring-2 focus:ring-amber-500">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-rose-700 mb-1">Alfa Putri</label>
-                            <input type="number" id="inputAlfaPutri" min="0" placeholder="" class="w-full px-3 py-2 border rounded-xl text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Keterangan Opsional -->
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Keterangan (Opsional: bila terdapat update data jamaah)</label>
-                    <textarea id="inputKeterangan" rows="2" placeholder="Tuliskan keterangan jika ada update data jamaah..." class="w-full px-3 py-2 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
-                </div>
-            </div>
-
-            <div class="flex justify-end space-x-2 pt-3">
-                <button onclick="closePresensiModal()" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-medium transition">Batal</button>
-                <button onclick="submitPresensiData()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium transition shadow">Simpan / Perbarui Presensi</button>
-            </div>
+    <!-- TAB 1: BERANDA -->
+    <section id="tab-beranda" class="tab-content section-stack">
+      <div class="panel panel--header">
+        <div>
+          <h2 class="section-title">Daftar Jadwal Kegiatan</h2>
+          <p class="section-subtitle">Pilih kegiatan untuk melihat atau mengisi presensi kehadiran kelompok.</p>
         </div>
-    </div>
+        <div id="adminActionContainer" class="hidden">
+          <button onclick="openActivityModal()" class="btn btn--primary" type="button">
+            <i class="fa-solid fa-plus"></i> Buat Kegiatan Baru
+          </button>
+        </div>
+      </div>
 
-    <!-- Include Script JS Terpisah -->
-    <script src="script.js"></script>
+      <div id="activityListContainer" class="grid grid--activities"></div>
+    </section>
+
+    <!-- TAB 2: PENYAPAAN -->
+    <section id="tab-penyapaan" class="tab-content hidden section-stack">
+      <div class="panel panel--header">
+        <div>
+          <h2 class="section-title">Modul Penyapaan Wilayah</h2>
+          <p class="section-subtitle">4 rekomendasi teratas (paling sedikit disapa) berada di posisi teratas.</p>
+        </div>
+        <div class="filter-row">
+          <div class="field">
+            <label for="penyapaanKegiatanNama">Nama Kegiatan Penyapaan</label>
+            <input type="text" id="penyapaanKegiatanNama" placeholder="Contoh: Kunjungan Rutin">
+          </div>
+          <div class="field">
+            <label for="penyapaanTanggal">Tanggal</label>
+            <input type="date" id="penyapaanTanggal">
+          </div>
+        </div>
+      </div>
+
+      <div id="penyapaanGridContainer" class="section-stack"></div>
+
+      <div id="penyapaanSubmitContainer" class="sticky-action hidden">
+        <button onclick="submitPenyapaanData()" class="btn btn--primary btn--lg" type="button">
+          <i class="fa-solid fa-paper-plane"></i>
+          <span>Kirim Hasil Penyapaan (Admin Only)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 3: REKAP HARIAN -->
+    <section id="tab-rekap" class="tab-content hidden section-stack">
+      <div class="panel">
+        <h2 class="section-title">Rekapitulasi Riwayat Harian</h2>
+        <p class="section-subtitle">Ringkasan sesi kegiatan dan daftar kelompok yang telah disapa per desa.</p>
+      </div>
+      <div id="rekapContainer" class="section-stack"></div>
+    </section>
+
+    <!-- TAB 4: EVALUASI (ADMIN) -->
+    <section id="tab-evaluasi" class="tab-content hidden section-stack">
+      <div class="panel panel--header">
+        <div>
+          <h2 class="section-title">Pusat Analitik &amp; Evaluasi</h2>
+          <p class="section-subtitle">Akumulasi kehadiran dan frekuensi penyapaan per kelompok &amp; desa.</p>
+        </div>
+        <div class="filter-row">
+          <div class="field">
+            <label for="evaluasiDesaFilter">Filter Desa</label>
+            <select id="evaluasiDesaFilter" onchange="renderEvaluasi()">
+              <option value="ALL">Semua Desa</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="evaluasiActivityFilter">Filter Kegiatan</label>
+            <select id="evaluasiActivityFilter" onchange="renderEvaluasi()">
+              <option value="ALL">Semua Kegiatan</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="missingPresensiWrapper" class="alert alert--amber alert--stack hidden">
+        <h4 id="missingPresensiTitle" class="alert__title">
+          <i class="fa-solid fa-triangle-exclamation"></i> Kelompok Belum Mengisi Presensi:
+        </h4>
+        <div id="missingPresensiList" class="chip-wrap"></div>
+      </div>
+
+      <div class="grid grid--summary">
+        <div class="stat-card stat-card--emerald">
+          <div>
+            <p class="stat-card__label">Total Hadir</p>
+            <h3 id="summaryTotalHadir" class="stat-card__value">0</h3>
+          </div>
+          <div class="stat-card__icon"><i class="fa-solid fa-user-check"></i></div>
+        </div>
+        <div class="stat-card stat-card--amber">
+          <div>
+            <p class="stat-card__label">Total Izin</p>
+            <h3 id="summaryTotalIzin" class="stat-card__value">0</h3>
+          </div>
+          <div class="stat-card__icon"><i class="fa-solid fa-user-clock"></i></div>
+        </div>
+        <div class="stat-card stat-card--rose">
+          <div>
+            <p class="stat-card__label">Total Alfa</p>
+            <h3 id="summaryTotalAlfa" class="stat-card__value">0</h3>
+          </div>
+          <div class="stat-card__icon"><i class="fa-solid fa-user-xmark"></i></div>
+        </div>
+        <div class="stat-card stat-card--slate">
+          <div>
+            <p class="stat-card__label">Jumlah Total</p>
+            <h3 id="summaryJumlahTotal" class="stat-card__value">0</h3>
+          </div>
+          <div class="stat-card__icon"><i class="fa-solid fa-calculator"></i></div>
+        </div>
+      </div>
+
+      <div class="panel panel--table">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="text-center">No</th>
+                <th>Desa</th>
+                <th>Kelompok</th>
+                <th class="text-center">Total Disapa</th>
+                <th class="text-center">Hadir (Pa / Pi)</th>
+                <th class="text-center">Izin (Pa / Pi)</th>
+                <th class="text-center">Alfa (Pa / Pi)</th>
+                <th class="text-center">Total</th>
+              </tr>
+            </thead>
+            <tbody id="evaluasiTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <span>OS Studio Karanganyar Barat &bull; PWA Ready</span>
+      <span id="pwaNote">iOS Safari: Share &rarr; Add to Home Screen</span>
+    </div>
+  </footer>
+
+  <!-- Modal Login Admin -->
+  <div id="adminLoginModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+    <div class="modal__card modal__card--sm">
+      <div class="modal__header">
+        <h3 id="adminModalTitle"><i class="fa-solid fa-lock text-emerald"></i> Akses Admin Rahasia</h3>
+        <button onclick="closeAdminModal()" class="icon-btn" type="button" aria-label="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="modal__desc">Masukkan sandi admin untuk masuk ke mode pengelolaan dan tab Evaluasi.</p>
+      <div class="field">
+        <input type="password" id="adminPasswordInput" placeholder="Sandi admin...">
+      </div>
+      <div class="modal__footer">
+        <button onclick="closeAdminModal()" class="btn btn--ghost" type="button">Batal</button>
+        <button onclick="verifyAdminLogin()" class="btn btn--primary" type="button">Masuk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Kegiatan -->
+  <div id="activityModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="actModalTitle">
+    <div class="modal__card">
+      <div class="modal__header">
+        <h3 id="actModalTitle">Buat Jadwal Kegiatan Baru</h3>
+        <button onclick="closeActivityModal()" class="icon-btn" type="button" aria-label="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="form-stack">
+        <div class="field">
+          <label for="actName">Nama Kegiatan</label>
+          <input type="text" id="actName">
+        </div>
+        <div class="field">
+          <label for="actDate">Tanggal</label>
+          <input type="date" id="actDate">
+        </div>
+        <div class="field">
+          <label for="actMateri">Materi</label>
+          <input type="text" id="actMateri">
+        </div>
+        <div class="field">
+          <label for="actPenyampai">Penyampai</label>
+          <input type="text" id="actPenyampai">
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button onclick="closeActivityModal()" class="btn btn--ghost" type="button">Batal</button>
+        <button onclick="saveNewActivity()" class="btn btn--primary" type="button">Simpan Kegiatan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Presensi -->
+  <div id="presensiModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="presensiModalTitle">
+    <div class="modal__card modal__card--lg">
+      <div class="modal__header">
+        <div>
+          <h3 id="presensiModalTitle">Isi Presensi Kelompok</h3>
+          <p id="presensiModalSub" class="modal__desc">Pilih desa dan kelompok untuk memperbarui data.</p>
+        </div>
+        <button onclick="closePresensiModal()" class="icon-btn" type="button" aria-label="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="form-stack">
+        <div class="grid grid--two">
+          <div class="field">
+            <label for="presensiDesaSelect">Pilih Desa</label>
+            <select id="presensiDesaSelect" onchange="onPresensiDesaChange()"></select>
+          </div>
+          <div class="field">
+            <label for="presensiKelompokSelect">Pilih Kelompok</label>
+            <select id="presensiKelompokSelect" onchange="onPresensiKelompokChange()"></select>
+          </div>
+        </div>
+
+        <div id="existingStatusNotice" class="alert alert--blue hidden">
+          <span><i class="fa-solid fa-circle-info"></i> Data presensi untuk kelompok ini sudah ada (Mode Edit / Update).</span>
+        </div>
+
+        <div class="group-box group-box--emerald">
+          <h4 class="group-box__title"><i class="fa-solid fa-mars"></i> Data Presensi Putra</h4>
+          <div class="grid grid--three">
+            <div class="field">
+              <label for="inputHadirPutra">Hadir Putra</label>
+              <input type="number" id="inputHadirPutra" min="0">
+            </div>
+            <div class="field">
+              <label for="inputIzinPutra">Izin Putra</label>
+              <input type="number" id="inputIzinPutra" min="0">
+            </div>
+            <div class="field">
+              <label for="inputAlfaPutra">Alfa Putra</label>
+              <input type="number" id="inputAlfaPutra" min="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="group-box group-box--pink">
+          <h4 class="group-box__title"><i class="fa-solid fa-venus"></i> Data Presensi Putri</h4>
+          <div class="grid grid--three">
+            <div class="field">
+              <label for="inputHadirPutri">Hadir Putri</label>
+              <input type="number" id="inputHadirPutri" min="0">
+            </div>
+            <div class="field">
+              <label for="inputIzinPutri">Izin Putri</label>
+              <input type="number" id="inputIzinPutri" min="0">
+            </div>
+            <div class="field">
+              <label for="inputAlfaPutri">Alfa Putri</label>
+              <input type="number" id="inputAlfaPutri" min="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="inputKeterangan">Keterangan (Opsional: bila terdapat update data jamaah)</label>
+          <textarea id="inputKeterangan" rows="2" placeholder="Tuliskan keterangan jika ada update data jamaah..."></textarea>
+        </div>
+      </div>
+
+      <div class="modal__footer">
+        <button onclick="closePresensiModal()" class="btn btn--ghost" type="button">Batal</button>
+        <button onclick="submitPresensiData()" class="btn btn--primary" type="button">Simpan / Perbarui Presensi</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js" defer></script>
 </body>
 </html>
