@@ -489,6 +489,7 @@ body {
   box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
 }
 
+.modal__card--sm { max-width: 24rem; }
 .modal__card--lg { max-width: 34rem; }
 .modal__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
 .modal__header h3 { margin: 0; font-size: 1.05rem; }
