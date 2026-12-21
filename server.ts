@@ -331,7 +331,14 @@ function buildPublicOperationalData() {
   const penyapaanFreq: Record<string, number> = {};
   const sessionMap: Record<
     string,
-    { key: string; namaKegiatan: string; tanggal: string; totalDisapa: number; perDesaCount: Record<string, number> }
+    {
+      key: string;
+      namaKegiatan: string;
+      tanggal: string;
+      totalDisapa: number;
+      perDesaCount: Record<string, number>;
+      perDesaKelompok: Record<string, string[]>;
+    }
   > = {};
 
   for (const p of store.penyapaan) {
@@ -347,10 +354,22 @@ function buildPublicOperationalData() {
         tanggal: p.Tanggal,
         totalDisapa: 0,
         perDesaCount: {},
+        perDesaKelompok: {},
       };
     }
     sessionMap[sk].totalDisapa += 1;
     sessionMap[sk].perDesaCount[p.Desa] = (sessionMap[sk].perDesaCount[p.Desa] || 0) + 1;
+    if (!sessionMap[sk].perDesaKelompok[p.Desa]) {
+      sessionMap[sk].perDesaKelompok[p.Desa] = [];
+    }
+    if (!sessionMap[sk].perDesaKelompok[p.Desa].includes(p.Kelompok)) {
+      sessionMap[sk].perDesaKelompok[p.Desa].push(p.Kelompok);
+    }
+  }
+  for (const sess of Object.values(sessionMap)) {
+    for (const desa of Object.keys(sess.perDesaKelompok)) {
+      sess.perDesaKelompok[desa].sort((a, b) => a.localeCompare(b));
+    }
   }
 
   // Privasi: hanya kirim kunci anonim activityId||desa||kelompok (tanpa jumlah/keterangan/waktu)

@@ -17,6 +17,7 @@ export interface RekapSesiItem {
   tanggal: string;
   totalDisapa: number;
   perDesaCount: Record<string, number>;
+  perDesaKelompok?: Record<string, string[]>;
 }
 
 export interface RingkasanOperasional {

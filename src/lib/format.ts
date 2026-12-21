@@ -71,3 +71,34 @@ export function makeUniqueKey(...parts: Array<string | number | undefined | null
 export function makeAnonPresensiKey(activityId: string, desa: string, kelompok: string): string {
   return `${activityId}||${desa}||${kelompok}`;
 }
+
+export function extractMonthKey(dateStr: string | undefined | null): string {
+  const key = normalizeDateKey(dateStr);
+  return key ? key.slice(0, 7) : '';
+}
+
+export function formatMonthIndo(monthKey: string | undefined | null): string {
+  if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return '-';
+  const [y, m] = monthKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, 15, 12, 0, 0));
+  if (Number.isNaN(dt.getTime())) return monthKey;
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: TIMEZONE,
+    month: 'long',
+    year: 'numeric',
+  }).format(dt);
+}
+
+export function calcPercent(part: number, total: number): number {
+  if (!Number.isFinite(part) || !Number.isFinite(total) || total <= 0) return 0;
+  return (part / total) * 100;
+}
+
+export function formatPercent(part: number, total: number): string {
+  if (!Number.isFinite(total) || total <= 0) return '-';
+  const value = (part / total) * 100;
+  return `${new Intl.NumberFormat('id-ID', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
+  }).format(value)}%`;
+}
