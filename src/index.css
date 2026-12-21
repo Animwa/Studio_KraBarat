@@ -4,19 +4,88 @@
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-pine-950: #07261d;
+  --color-pine-900: #0b3b2e;
+  --color-pine-800: #0f4c3b;
+  --color-pine-700: #14634c;
+  --color-sage-canvas: #edf2ef;
+  --color-sage-tint: #f5f8f6;
+  --color-sage-line: #d4e0d9;
+  --color-ink-900: #10231d;
+  --color-ink-600: #445a52;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: #edf2ef;
+    color: #10231d;
+  }
+
+  body {
+    background-color: #edf2ef;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 10% -10%, rgba(11, 59, 46, 0.08), transparent 60%),
+      radial-gradient(ellipse 60% 45% at 92% 0%, rgba(180, 83, 9, 0.055), transparent 55%),
+      linear-gradient(180deg, #e8efe9 0%, #edf2ef 360px, #edf2ef 100%);
+    background-attachment: fixed;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     text-wrap: balance;
   }
+}
+
+.app-surface-card {
+  background-color: #ffffff;
+  border: 1px solid #d4e0d9;
+  box-shadow: 0 1px 2px rgba(7, 38, 29, 0.04), 0 8px 22px -16px rgba(7, 38, 29, 0.14);
+}
+
+.hero-pine-surface {
+  background-color: #0b3b2e;
+  background-image:
+    radial-gradient(circle at 86% 18%, rgba(217, 119, 6, 0.2), transparent 40%),
+    radial-gradient(circle at 12% 88%, rgba(16, 185, 129, 0.18), transparent 44%),
+    linear-gradient(135deg, #07261d 0%, #0b3b2e 52%, #0f4c3b 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-pine-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: linear-gradient(115deg, transparent 18%, black 100%);
+  pointer-events: none;
+}
+
+.gate-backdrop {
+  background-color: #07261d;
+  background-image:
+    radial-gradient(circle at 18% 20%, rgba(16, 185, 129, 0.22), transparent 45%),
+    radial-gradient(circle at 82% 82%, rgba(217, 119, 6, 0.18), transparent 46%),
+    linear-gradient(150deg, #062119 0%, #0b3b2e 55%, #082e24 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.gate-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, black 20%, transparent 100%);
+  pointer-events: none;
 }
 
 .tabular-nums {
