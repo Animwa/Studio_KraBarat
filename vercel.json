@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/gas", "destination": "/api/gas" },
+    { "source": "/((?!api/|icon/|manifest\\.json|sw\\.js|offline\\.html).*)", "destination": "/index.html" }
+  ]
+}

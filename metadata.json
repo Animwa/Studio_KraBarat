@@ -1,0 +1,6 @@
+{
+  "name": "OS Studio Karanganyar Barat",
+  "description": "Aplikasi presensi, penyapaan wilayah, rekap harian, dan evaluasi OS Studio Karanganyar Barat dengan keamanan 2 PIN.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
